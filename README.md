@@ -21,15 +21,15 @@ npm install
 npm start
 ```
 
-浏览器打开 http://localhost:3000 即可使用。
+浏览器打开 http://localhost:39527 即可使用。
 
 ## 配置（可选）
 
 在项目根目录创建 `.env` 文件：
 
 ```env
-# 端口号（默认 3000）
-PORT=3000
+# 端口号（默认 39527）
+PORT=39527
 
 # B站 Cookie（昵称搜索功能需要 WBI 签名，一般不设也能用）
 # 如遇到风控可设置此项

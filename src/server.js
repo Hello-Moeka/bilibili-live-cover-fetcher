@@ -80,7 +80,7 @@ app.get("/api/proxy-image", async (req, res) => {
 const frontendDir = path.join(__dirname, "frontend");
 app.use("/", express.static(frontendDir));
 
-const port = process.env.PORT ? Number(process.env.PORT) : 3000;
+const port = process.env.PORT ? Number(process.env.PORT) : 39527;
 // Export app for tests; only listen when run directly.
 module.exports = app;
 if (require.main === module) {
