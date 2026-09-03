@@ -1,7 +1,10 @@
 async function getJSON(url) {
   const res = await fetch(url);
   const data = await res.json();
-  if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+  if (!res.ok) {
+    const msg = data.message || data.type || `HTTP ${res.status}`;
+    throw new Error(msg);
+  }
   return data;
 }
 
@@ -21,16 +24,39 @@ function setError(msg) {
   err.textContent = msg || "";
 }
 
+function showCover(url) {
+  if (!url) {
+    cover.style.display = "none";
+    cover.removeAttribute("src");
+    coverUrl.value = "";
+    download.disabled = true;
+    return;
+  }
+  cover.src = url;
+  cover.style.display = "block";
+  coverUrl.value = url;
+  download.disabled = false;
+}
+
 btn.addEventListener("click", async () => {
   setError("");
+  showCover("");
+
   const query = q.value.trim();
   if (!query) return setError("请输入内容");
 
-  // v1: only health check placeholder; real resolve/cover will be implemented in later tasks
   try {
-    const health = await getJSON("/api/health");
-    if (!health.ok) throw new Error("服务异常");
-    setError("后端未实现解析链路（稍后任务补齐）");
+    const resolved = await getJSON(
+      `/api/resolve?q=${encodeURIComponent(query)}&kind=auto`
+    );
+    if (!resolved.room_id) throw new Error("未能解析 room_id");
+
+    const coverData = await getJSON(
+      `/api/cover?room_id=${encodeURIComponent(resolved.room_id)}`
+    );
+    if (!coverData.cover_url) throw new Error("未能获取封面 URL");
+
+    showCover(coverData.cover_url);
   } catch (e) {
     setError(String(e.message || e));
   }
@@ -41,5 +67,14 @@ copy.addEventListener("click", async () => {
 });
 
 download.addEventListener("click", async () => {
-  // v1: download disabled until Task 3
+  const url = coverUrl.value;
+  if (!url) return;
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "cover.jpg";
+  a.target = "_blank";
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 });
