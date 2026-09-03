@@ -50,6 +50,32 @@ app.get("/api/cover", async (req, res) => {
   }
 });
 
+// Proxy Bilibili images to bypass Referer anti-hotlink
+const axios = require("axios");
+app.get("/api/proxy-image", async (req, res) => {
+  const url = req.query.url;
+  if (!url || !/^https?:\/\//i.test(url)) {
+    return res.status(400).json({ type: "INVALID_INPUT", message: "missing or invalid url" });
+  }
+  try {
+    const upstream = await axios.get(url, {
+      responseType: "arraybuffer",
+      headers: {
+        Referer: "https://live.bilibili.com/",
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      },
+      timeout: 15000,
+    });
+    const ct = upstream.headers["content-type"] || "image/jpeg";
+    res.set("Content-Type", ct);
+    res.set("Cache-Control", "public, max-age=86400");
+    res.send(upstream.data);
+  } catch (e) {
+    res.status(502).json({ type: "UPSTREAM_FAILED", message: "failed to proxy image" });
+  }
+});
+
 // Serve static frontend assets
 const frontendDir = path.join(__dirname, "frontend");
 app.use("/", express.static(frontendDir));

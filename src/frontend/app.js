@@ -24,15 +24,24 @@ function setError(msg) {
   err.textContent = msg || "";
 }
 
+// Store the original Bilibili URL for copy; use proxy for display/download
+let originalCoverUrl = "";
+
+function proxyUrl(url) {
+  return `/api/proxy-image?url=${encodeURIComponent(url)}`;
+}
+
 function showCover(url) {
   if (!url) {
     cover.style.display = "none";
     cover.removeAttribute("src");
     coverUrl.value = "";
     download.disabled = true;
+    originalCoverUrl = "";
     return;
   }
-  cover.src = url;
+  originalCoverUrl = url;
+  cover.src = proxyUrl(url);
   cover.style.display = "block";
   coverUrl.value = url;
   download.disabled = false;
@@ -63,18 +72,23 @@ btn.addEventListener("click", async () => {
 });
 
 copy.addEventListener("click", async () => {
-  await navigator.clipboard.writeText(coverUrl.value || "");
+  await navigator.clipboard.writeText(originalCoverUrl || coverUrl.value || "");
 });
 
 download.addEventListener("click", async () => {
-  const url = coverUrl.value;
-  if (!url) return;
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "cover.jpg";
-  a.target = "_blank";
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  if (!originalCoverUrl) return;
+  try {
+    const resp = await fetch(proxyUrl(originalCoverUrl));
+    const blob = await resp.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.download = "cover.jpg";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(blobUrl);
+  } catch (e) {
+    setError("下载失败: " + e.message);
+  }
 });
