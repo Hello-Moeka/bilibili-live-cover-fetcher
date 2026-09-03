@@ -21,7 +21,7 @@ app.get("/api/resolve", async (req, res) => {
     return res.json(result);
   } catch (err) {
     const type = err.type || "UPSTREAM_FAILED";
-    const status = type === "INVALID_INPUT" ? 400 : 502;
+    const status = type === "INVALID_INPUT" ? 400 : type === "RESOLVE_FAILED" ? 404 : 502;
     let message = err.message || "upstream request failed";
     if (type === "SIGNING_FAILED" && !process.env.BILI_COOKIE) {
       message += " (hint: set BILI_COOKIE env var)";

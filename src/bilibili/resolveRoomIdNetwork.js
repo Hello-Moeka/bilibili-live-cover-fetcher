@@ -98,28 +98,36 @@ async function resolveRoomByRoomInit(input) {
 }
 
 async function resolveRoomByUid(uid) {
-  const res = await bilibiliGet(`${LIVE_BASE}/xlive/web-room/v1/index/getInfoByUser`, {
+  // Use space/wbi/acc/info to get the user's live_room.roomid
+  const res = await bilibiliGet(`${API_BASE}/x/space/wbi/acc/info`, {
     params: {
-      room_id: uid,
-      from: "0",
-      not_mock_enter_effect: "1",
-      web_location: "444.8",
+      mid: uid,
+      platform: "web",
+      web_location: "1550101",
     },
     wbi: true,
   });
-  const body = checkBilibiliResponse(res, "getInfoByUser");
-  const room_id = extractRoomIdFromJSON(body);
+  const body = checkBilibiliResponse(res, "space/acc/info");
+  const data = body.data || {};
+
+  // Extract room_id from live_room
+  const liveRoom = data.live_room || {};
+  const room_id = liveRoom.roomid != null && liveRoom.roomid !== 0
+    ? String(liveRoom.roomid)
+    : null;
+
   if (!room_id) {
-    const err = new Error("getInfoByUser did not return room_id");
-    err.type = "UPSTREAM_FAILED";
+    const err = new Error("该用户没有直播间（live_room.roomid 为空）");
+    err.type = "RESOLVE_FAILED";
     throw err;
   }
+
   return {
     room_id,
     uid: String(uid),
-    live_status: pickLiveStatus(body.data),
-    title: pickTitle(body.data),
-    strategy: "getInfoByUser",
+    live_status: liveRoom.liveStatus != null ? Number(liveRoom.liveStatus) : undefined,
+    title: liveRoom.title || data.name || undefined,
+    strategy: "space/acc/info",
   };
 }
 
