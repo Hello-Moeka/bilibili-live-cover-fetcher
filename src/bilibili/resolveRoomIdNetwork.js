@@ -98,23 +98,16 @@ async function resolveRoomByRoomInit(input) {
 }
 
 async function resolveRoomByUid(uid) {
-  // /x/web-interface/card — no WBI, no cookie, returns live_room info
-  const res = await bilibiliGet(`${API_BASE}/x/web-interface/card`, {
-    params: { mid: uid },
+  // /live_user/v1/Master/info — no WBI, no cookie
+  const res = await bilibiliGet(`${LIVE_BASE}/live_user/v1/Master/info`, {
+    params: { uid },
   });
-  const body = checkBilibiliResponse(res, "card");
+  const body = checkBilibiliResponse(res, "Master/info");
   const data = body.data || {};
-  const card = data.card || {};
 
-  // space field contains live room info
-  const space = data.space || {};
-  const liveRoomUrl = space.live_url || "";
-  // Try to extract room_id from live_url like "https://live.bilibili.com/12345"
-  let room_id = null;
-  if (liveRoomUrl) {
-    const m = liveRoomUrl.match(/live\.bilibili\.com\/(\d+)/);
-    if (m) room_id = m[1];
-  }
+  const room_id = data.room_id != null && data.room_id !== 0
+    ? String(data.room_id)
+    : null;
 
   if (!room_id) {
     const err = new Error("该用户没有直播间");
@@ -122,8 +115,12 @@ async function resolveRoomByUid(uid) {
     throw err;
   }
 
-  // room_id from card may be a short id, resolve to real room_id via room_init
-  return resolveRoomByRoomInit(room_id);
+  return {
+    room_id,
+    uid: String(uid),
+    title: undefined,
+    strategy: "Master/info",
+  };
 }
 
 async function resolveRoomByNickname(nickname) {
