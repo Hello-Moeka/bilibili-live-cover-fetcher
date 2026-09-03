@@ -35,7 +35,7 @@ async function fetchMixinKeyFromNav() {
   if (cookie) headers.Cookie = cookie;
 
   const res = await axios.get(NAV_URL, { headers, validateStatus: () => true });
-  if (res.status !== 200 || !res.data || res.data.code !== 0) {
+  if (res.status !== 200 || !res.data) {
     const msg =
       (res.data && (res.data.message || res.data.msg)) ||
       `nav request failed (HTTP ${res.status})`;
@@ -44,6 +44,7 @@ async function fetchMixinKeyFromNav() {
     throw err;
   }
 
+  // nav returns code=-101 when not logged in, but wbi_img is still present
   const wbiImg = res.data.data && res.data.data.wbi_img;
   if (!wbiImg || !wbiImg.img_url || !wbiImg.sub_url) {
     const err = new Error("nav response missing wbi_img; set BILI_COOKIE if blocked");
