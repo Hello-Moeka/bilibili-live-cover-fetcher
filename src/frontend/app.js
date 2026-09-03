@@ -12,8 +12,10 @@ function byId(id) {
   return document.getElementById(id);
 }
 
-const q = byId("q");
-const err = byId("err");
+const roomInput = byId("room");
+const uidInput = byId("uid");
+const nicknameInput = byId("nickname");
+const errEl = byId("err");
 const cover = byId("cover");
 const coverUrl = byId("coverUrl");
 const btn = byId("btn");
@@ -22,7 +24,7 @@ const copy = byId("copy");
 const titleBar = byId("titleBar");
 
 function setError(msg) {
-  err.textContent = msg || "";
+  errEl.textContent = msg || "";
 }
 
 let originalCoverUrl = "";
@@ -66,20 +68,33 @@ function escapeHtml(s) {
   return d.innerHTML;
 }
 
+function getQuery() {
+  const room = roomInput.value.trim();
+  if (room) return { q: room, kind: "room_id" };
+
+  const uid = uidInput.value.trim();
+  if (uid) return { q: uid, kind: "uid" };
+
+  const nick = nicknameInput.value.trim();
+  if (nick) return { q: nick, kind: "nickname" };
+
+  return null;
+}
+
 async function doFetch() {
   setError("");
   showCover("");
   showTitle("", "");
 
-  const query = q.value.trim();
-  if (!query) return setError("请输入内容");
+  const query = getQuery();
+  if (!query) return setError("请至少填写一个输入框");
 
   btn.disabled = true;
   btn.textContent = "加载中…";
 
   try {
     const resolved = await getJSON(
-      `/api/resolve?q=${encodeURIComponent(query)}&kind=auto`
+      `/api/resolve?q=${encodeURIComponent(query.q)}&kind=${query.kind}`
     );
     if (!resolved.room_id) throw new Error("未能解析 room_id");
 
@@ -100,11 +115,14 @@ async function doFetch() {
 
 btn.addEventListener("click", doFetch);
 
-q.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    doFetch();
-  }
+// Enter key in any input triggers fetch
+[roomInput, uidInput, nicknameInput].forEach((el) => {
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      doFetch();
+    }
+  });
 });
 
 copy.addEventListener("click", async () => {
@@ -129,5 +147,4 @@ download.addEventListener("click", async () => {
   }
 });
 
-// Auto-focus input on page load
-q.focus();
+roomInput.focus();

@@ -9,11 +9,21 @@
   <body>
     <div class="container">
       <h1>B 站直播封面获取</h1>
-      <label>输入：房间号/uid/昵称全名/直播链接</label>
-      <div class="inputRow">
-        <input id="q" placeholder="例如：2930350 或 59438377 或 银荡星源呼呼大睡zzZ" autofocus />
-        <button id="btn">获取封面</button>
+      <div class="inputs">
+        <div class="field">
+          <label for="room">房间号</label>
+          <input id="room" placeholder="例如：2930350" autofocus />
+        </div>
+        <div class="field">
+          <label for="uid">UID</label>
+          <input id="uid" placeholder="例如：59438377" />
+        </div>
+        <div class="field">
+          <label for="nickname">昵称全名</label>
+          <input id="nickname" placeholder="例如：银荡星源呼呼大睡zzZ" />
+        </div>
       </div>
+      <button id="btn">获取封面</button>
       <div id="err" class="err"></div>
       <div id="result" class="result">
         <div id="titleBar" class="titleBar"></div>
