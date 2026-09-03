@@ -1,6 +1,7 @@
 {
   "name": "bilibili-live-cover-fetcher",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "B站直播封面获取工具 — 输入房间号/UID/昵称，一键获取直播间封面",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -16,5 +17,8 @@
   "devDependencies": {
     "jest": "^29.7.0",
     "supertest": "^7.0.0"
+  },
+  "engines": {
+    "node": ">=16.0.0"
   }
 }
