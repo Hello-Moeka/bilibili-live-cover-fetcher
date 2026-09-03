@@ -10,10 +10,13 @@
     <div class="container">
       <h1>B 站直播封面获取</h1>
       <label>输入：房间号/uid/昵称全名/直播链接</label>
-      <input id="q" placeholder="例如：2930350 或 59438377 或 银荡星源呼呼大睡zzZ" />
-      <button id="btn">获取封面</button>
+      <div class="inputRow">
+        <input id="q" placeholder="例如：2930350 或 59438377 或 银荡星源呼呼大睡zzZ" autofocus />
+        <button id="btn">获取封面</button>
+      </div>
       <div id="err" class="err"></div>
       <div id="result" class="result">
+        <div id="titleBar" class="titleBar"></div>
         <img id="cover" class="cover" alt="cover preview" />
         <div class="urlRow">
           <input id="coverUrl" readonly />

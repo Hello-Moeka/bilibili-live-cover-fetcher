@@ -19,12 +19,12 @@ const coverUrl = byId("coverUrl");
 const btn = byId("btn");
 const download = byId("download");
 const copy = byId("copy");
+const titleBar = byId("titleBar");
 
 function setError(msg) {
   err.textContent = msg || "";
 }
 
-// Store the original Bilibili URL for copy; use proxy for display/download
 let originalCoverUrl = "";
 
 function proxyUrl(url) {
@@ -47,12 +47,35 @@ function showCover(url) {
   download.disabled = false;
 }
 
-btn.addEventListener("click", async () => {
+function showTitle(title, anchorName) {
+  if (!title && !anchorName) {
+    titleBar.style.display = "none";
+    titleBar.innerHTML = "";
+    return;
+  }
+  let html = "";
+  if (title) html += `<span class="room-title">${escapeHtml(title)}</span>`;
+  if (anchorName) html += `<span class="anchor-name">（${escapeHtml(anchorName)}）</span>`;
+  titleBar.innerHTML = html;
+  titleBar.style.display = "block";
+}
+
+function escapeHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+async function doFetch() {
   setError("");
   showCover("");
+  showTitle("", "");
 
   const query = q.value.trim();
   if (!query) return setError("请输入内容");
+
+  btn.disabled = true;
+  btn.textContent = "加载中…";
 
   try {
     const resolved = await getJSON(
@@ -66,8 +89,21 @@ btn.addEventListener("click", async () => {
     if (!coverData.cover_url) throw new Error("未能获取封面 URL");
 
     showCover(coverData.cover_url);
+    showTitle(coverData.title, coverData.anchor_name);
   } catch (e) {
     setError(String(e.message || e));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "获取封面";
+  }
+}
+
+btn.addEventListener("click", doFetch);
+
+q.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    doFetch();
   }
 });
 
@@ -92,3 +128,6 @@ download.addEventListener("click", async () => {
     setError("下载失败: " + e.message);
   }
 });
+
+// Auto-focus input on page load
+q.focus();

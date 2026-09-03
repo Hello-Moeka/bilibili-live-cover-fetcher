@@ -156,7 +156,15 @@ async function getCoverByRoomId(room_id) {
     err.type = "UPSTREAM_FAILED";
     throw err;
   }
-  return { cover_url };
+
+  const data = body.data || {};
+  const title = pickTitle(data) || undefined;
+  const anchorInfo = data.anchor_info || {};
+  const baseInfo = anchorInfo.base_info || {};
+  const anchor_name = baseInfo.uname || baseInfo.name || undefined;
+  const live_status = pickLiveStatus(data);
+
+  return { cover_url, title, anchor_name, live_status };
 }
 
 function detectKind(input) {

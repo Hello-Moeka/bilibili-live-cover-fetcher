@@ -14,6 +14,17 @@ body {
 h1 {
   font-size: 20px;
 }
+.inputRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+.inputRow input {
+  flex: 1;
+  padding: 10px;
+  box-sizing: border-box;
+}
 input {
   width: 100%;
   padding: 10px;
@@ -23,6 +34,22 @@ input {
 button {
   padding: 10px 14px;
   cursor: pointer;
+  white-space: nowrap;
+}
+.titleBar {
+  font-size: 15px;
+  color: #333;
+  margin-bottom: 10px;
+  line-height: 1.6;
+  display: none;
+}
+.titleBar .room-title {
+  font-weight: bold;
+  font-size: 16px;
+}
+.titleBar .anchor-name {
+  color: #666;
+  margin-left: 8px;
 }
 .err {
   color: #c00;
