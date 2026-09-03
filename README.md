@@ -64,4 +64,4 @@ src/
 
 ## 许可
 
-MIT
+[AGPL-3.0](LICENSE)
