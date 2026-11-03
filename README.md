@@ -2,7 +2,16 @@
 
 一键获取 Bilibili 直播间封面图片，支持三种查询方式。
 
-## 功能
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="房间号、UID 与昵称三种查询入口，右侧为直播封面预览和复制下载操作。">
+</p>
+
+## 适合谁
+
+- 需要快速拿直播封面做封面复核、活动配图或归档的人
+- 只记得主播昵称或 UID，不记得房间号的人
+
+## 能做什么
 
 - **房间号查询** — 输入直播间房间号（支持短号）直接获取封面
 - **UID 查询** — 输入主播 UID 自动查找对应直播间
@@ -21,7 +30,9 @@ npm install
 npm start
 ```
 
-浏览器打开 http://localhost:39527 即可使用。
+浏览器打开 <http://localhost:39527> 即可使用。
+
+项目名 `bilibili-live-cover-fetcher`，版本 `1.0.0`，入口 `node src/server.js`，依赖 `axios`、`dotenv`、`express`，开发依赖 `jest`、`supertest`，要求 Node `>=16.0.0`。
 
 ## 配置（可选）
 
@@ -38,7 +49,7 @@ BILI_COOKIE=你的B站Cookie
 
 ## 项目结构
 
-```
+```text
 src/
 ├── server.js                  # Express 服务入口
 ├── bilibili/
@@ -56,11 +67,16 @@ src/
 ## API
 
 | 端点 | 参数 | 说明 |
-|------|------|------|
+| --- | --- | --- |
 | `GET /api/resolve` | `q`, `kind` (room_id/uid/nickname) | 解析输入为 room_id |
 | `GET /api/cover` | `room_id` | 获取封面 URL、标题、主播名 |
 | `GET /api/proxy-image` | `url` | 代理 B 站图片（绕过防盗链） |
 | `GET /api/health` | — | 健康检查 |
+
+## 限制
+
+- 昵称搜索依赖 B 站搜索与 WBI 签名；风控时可能需要配置 `BILI_COOKIE`。
+- 封面版权归主播与 B 站所有，请仅用于合规用途。
 
 ## 许可
 
