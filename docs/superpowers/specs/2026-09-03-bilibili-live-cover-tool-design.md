@@ -24,30 +24,31 @@ Run a Node.js process locally with:
 3. **Bilibili client layer**: wraps Bilibili HTTP calls and normalizes responses.
 
 #### Backend API (internal)
-- `GET /api/resolve?q=<query>&kind=room_id|uid|live_url|nickname`
-  - returns `{ room_id, uid?, live_status?, title?, anchor_name?, source: { strategy } }`
-- `GET /api/cover?room_id=<id>&download=0|1`
-  - returns `{ cover_url }` (and `image_base64` or a binary response if `download=1`)
+- `GET /api/health`
+  - returns `{ ok: true }`
+- `GET /api/resolve?q=<query>&kind=auto|room_id|uid|nickname` (default `auto`)
+  - note: both `auto` and `room_id` extract `room_id` from `live.bilibili.com/<digits>` URLs (`kind=live_url` is not a separate enum value)
+  - returns `{ room_id, uid?, live_status?, title?, strategy }`
+- `GET /api/cover?room_id=<id>`
+  - returns `{ cover_url, title?, anchor_name?, live_status? }`
+- `GET /api/proxy-image?url=<encoded_url>`
+  - proxies Bilibili images with `Referer: https://live.bilibili.com/` to bypass anti-hotlink for GUI preview and download
 
 #### Strategy selection
-`kind=room_id`
-- Use Bilibili endpoint `room_init` (`/room/v1/Room/room_init`) to normalize short id -> real `room_id` + `uid`.
-
-`kind=live_url`
-- Parse `room_id` from the URL path/query and treat as `room_id`.
+`kind=room_id` (and live URL extraction)
+- If input contains `live.bilibili.com/<digits>`, extract digits via `parseRoomIdFromLiveUrl` (also handled automatically by `kind=auto`).
+- Use Bilibili endpoint `room_init` (`/room/v1/Room/room_init`) to normalize short id -> real `room_id` + `uid`, `live_status`, and `title`.
 
 `kind=uid`
-- Attempt to resolve a room by calling `getInfoByUser` (`/xlive/web-room/v1/index/getInfoByUser`).
-- Parse `room_id` from the returned JSON by scanning for likely keys:
-  - `data.room_id`, `data.roomInfo.room_id`, `data.room_info.room_id`, `data.room_info.id`
-- If it fails due to WBI requirements, the backend will return a clear error instructing the user to provide cookie inputs via environment variables (see “Auth & Signing”).
+- Resolve a room by calling `/live_user/v1/Master/info` (no WBI or cookie required).
+- Read `body.data.room_id`; if missing or `0`, return `404 RESOLVE_FAILED` (`"该用户没有直播间"`).
 
 `kind=nickname`
 - Resolve the streamer UID using the web search API `search/all/v2`
   - endpoint: `/x/web-interface/wbi/search/all/v2`
-  - keyword: the provided nickname full name
-- Pick the first user-like match from the search result, obtain `uid`, then resolve it via the `kind=uid` strategy above.
-- This route requires WBI signing; if cookie/WBI inputs are missing and the request cannot be signed, return an error with actionable guidance (v1 favors working `room_id`).
+  - params: `keyword=<nickname>&page=1`
+- Pick the first user-like match (`mid`/`uid`) from the search result, then resolve via `resolveRoomByUid` (`/live_user/v1/Master/info`), returning `strategy: "search+getInfoByUser"`.
+- This route requires WBI signing; if blocked or missing `wbi_img` without `BILI_COOKIE`, return `502 SIGNING_FAILED` with `(hint: set BILI_COOKIE env var)`.
 
 #### Cover extraction
 After we have a `room_id`, fetch room details from:
@@ -78,14 +79,9 @@ Security:
 - Never persist cookies to disk by default.
 
 ### Error Handling
-Return structured JSON errors:
-- `type`: `INVALID_INPUT | RESOLVE_FAILED | COVER_NOT_FOUND | UPSTREAM_FAILED | SIGNING_FAILED`
-- `message`: user-friendly description (in Chinese or English)
-- `upstream`: optional http status and endpoint id
-- `strategy`: which resolver path was attempted
-
-Retries:
-- For upstream 5xx/timeouts: retry up to 2 times with exponential backoff (e.g., 300ms, 900ms).
+Return structured JSON errors `{ type, message }`:
+- `type`: `INVALID_INPUT` (400) | `RESOLVE_FAILED` (404) | `UPSTREAM_FAILED` (502) | `SIGNING_FAILED` (502)
+- `message`: error description; when `type === "SIGNING_FAILED"` and `BILI_COOKIE` is unset, appends `(hint: set BILI_COOKIE env var)`
 
 ### User Experience
 Frontend flow:
@@ -104,19 +100,15 @@ Input heuristics (front-end):
 - nickname:
   - fallback to nickname kind
 
-### Testing Plan
-Unit tests (no network):
-- JSON cover candidate scanner using fixtures:
-  - cover_url
-  - face/avatar
-  - nested objects/arrays
-- Resolver input normalization:
-  - live_url -> room_id extraction
-  - numeric string heuristics
+### Implemented Tests
+Offline unit and API route tests (run with `npm test` / `jest --runInBand`):
+- `tests/smoke.test.js`: `GET /api/health`
+- `tests/routes.api.test.js`: `400 INVALID_INPUT` checks for `/api/resolve` and `/api/cover`
+- `tests/wbiSign.test.js`: `extractWbiMixinKey` and `encWbi`
+- `tests/coverExtractor.test.js`: nested `cover_url`, `face` fallback, and empty-input behavior
+- `tests/liveResolvers.unit.test.js`: live URL extraction, numeric room ID, and invalid input handling
 
-Integration tests (optional, behind `RUN_INTEGRATION_TESTS=1`):
-- call `room_init` and `getH5InfoByRoom` for a known room_id
-- validate we can find a non-empty cover_url (may require WBI/cookie depending on endpoint behavior)
+> Note: `RUN_INTEGRATION_TESTS=1` live-network integration tests are not implemented in `tests/`; the fixtures below are for manual verification.
 
 #### Provided test fixtures
 Use the following values to verify end-to-end resolution:

@@ -9,14 +9,15 @@
 Express 后端提供静态前端与内部 API；后端封装 B 站直播接口调用，并实现 WBI 签名（cookie+WBI）与封面字段的候选扫描抽取。前端通过 `/api/resolve` 与 `/api/cover` 拉取并渲染封面结果。
 
 ## Tech Stack
-- Node.js 18+
-- Express
-- Axios
-- dotenv
-- Jest + Supertest（测试）
+- Node.js >= 16.0.0（与 `package.json` `engines.node` 一致）
+- Express (`^4.19.2`)
+- Axios (`^1.7.0`)
+- dotenv (`^16.4.0`)
+- Jest (`^29.7.0`) + Supertest (`^7.0.0`)（测试）
 
 ## Global Constraints
-- Node.js: >= 18
+- Node.js: >= 16.0.0
+- 默认服务端口：`39527`（`PORT` 环境变量可覆盖；以下 Task 1 脚手架示例中的 `3000` 与 `0.1.0` 仅作历史初始草稿，实际以 `package.json` `1.0.0` 与 `src/server.js` `39527` 为准）
 - WBI 签名实现来源：参照 `E:\OpenCode\PiliPlus\lib\utils\wbi_sign.dart` 的 mixinKey 表与 w_rid/wts 计算逻辑
 - Cookie 输入方式：仅通过环境变量 `BILI_COOKIE`（后端读取，默认不落盘）
 - 封面抽取：对 `getH5InfoByRoom` 的响应做“候选键 + 候选值 URL 形态”的扫描，而不是依赖 `bili-api.json` 对封面字段的完整枚举
@@ -620,11 +621,12 @@ Expected: FAIL（真实 routes 尚未实现）
    - 如果失败，返回 SIGNING_FAILED 或 UPSTREAM_FAILED，并在 message 中提示用户补 cookie
 3. cover 抽取：把 `getH5InfoByRoom` 返回 JSON 交给 `extractCoverUrlFromJSON`
 
-在实现中需要的网络端点（基于 spec 与数据集）：
-- `/room/v1/Room/room_init`（短号 -> room_id/uid）
-- `/xlive/web-room/v1/index/getH5InfoByRoom`（room_id -> room_info/anchor_info -> 封面候选）
-- `/xlive/web-room/v1/index/getInfoByUser`（uid -> room 信息（可能需要 WBI））
-- `/x/web-interface/wbi/search/all/v2`（nickname -> 搜索结果（可能需要 WBI））
+在实现中实际使用的网络端点（后续提交已优化 `uid` 查询链路并补充图片代理）：
+- `/room/v1/Room/room_init`（短号/房间号 -> `room_id` / `uid`）
+- `/live_user/v1/Master/info`（`uid` -> `room_id`，无需 WBI 与 Cookie）
+- `/x/web-interface/wbi/search/all/v2`（`nickname` -> 搜索结果 `uid`，需要 WBI）
+- `/xlive/web-room/v1/index/getH5InfoByRoom`（`room_id` -> `room_info` / `anchor_info` -> 封面与标题/主播名）
+- 内部端点 `GET /api/proxy-image?url=...`（服务端代拉 B 站图片并附带 `Referer: https://live.bilibili.com/` 绕过防盗链）
 
 - [ ] **Step 4: Run test to verify it passes**
 

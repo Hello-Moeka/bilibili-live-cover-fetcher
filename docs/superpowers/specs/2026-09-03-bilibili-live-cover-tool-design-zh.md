@@ -24,35 +24,33 @@ GUI 展示：
 3. **B 站接口封装层**：把 B 站响应结构归一化，并负责封面字段抽取
 
 #### 后端内部 API
-- `GET /api/resolve?q=<query>&kind=room_id|uid|live_url|nickname`
-  - 返回：`{ room_id, uid?, title?, live_status?, source: { strategy } }`
-- `GET /api/cover?room_id=<id>&download=0|1`
-  - 返回：`{ cover_url }`（`download=1` 时可返回图片二进制/或 base64）
+- `GET /api/health`
+  - 返回：`{ ok: true }`
+- `GET /api/resolve?q=<query>&kind=auto|room_id|uid|nickname`（默认 `auto`）
+  - 说明：`auto` 与 `room_id` 均支持从 `live.bilibili.com/<digits>` 链接提取 `room_id`（未单独接收 `kind=live_url`）
+  - 返回：`{ room_id, uid?, title?, live_status?, strategy }`
+- `GET /api/cover?room_id=<id>`
+  - 返回：`{ cover_url, title?, anchor_name?, live_status? }`
+- `GET /api/proxy-image?url=<encoded_url>`
+  - 代理拉取 B 站封面图片（附带 `Referer: https://live.bilibili.com/` 绕过防盗链），返回图片二进制流用于前端预览与本地下载
 
 ### 解析策略（kind -> 统一到 room_id）
-#### 1）kind=room_id
+#### 1）kind=room_id（含直播间 URL 提取）
+- 若输入包含 `live.bilibili.com/<digits>`，先通过 `parseRoomIdFromLiveUrl` 提取数字房间号（`kind=auto` 同样优先识别该 URL 形态）
 - 调 B 站接口 `room_init`：`/room/v1/Room/room_init`
-- 把短号/房间号标准化到真实 `room_id`，并可能得到 `uid`
+- 把短号/房间号标准化到真实 `room_id`，并获取 `uid`、`live_status` 与 `title`
 
-#### 2）kind=live_url
-- 从 URL 里提取 `room_id`，直接当作 `room_id` 继续后续流程
+#### 2）kind=uid
+- 调接口：`Master/info`：`/live_user/v1/Master/info`（无需 WBI 与 Cookie）
+- 从 `body.data.room_id` 读取房间号；若为空或 `0`，返回 `404 RESOLVE_FAILED`（`"该用户没有直播间"`）
 
-#### 3）kind=uid
-- 调接口：`getInfoByUser`：`/xlive/web-room/v1/index/getInfoByUser`
-- 从返回 JSON 里“扫描”可能的房间标识字段（因为数据集中未完整列出所有字段）：
-  - `data.room_id`
-  - `data.roomInfo.room_id`
-  - `data.room_info.room_id`
-  - `data.room_info.id`
-- 如果失败且提示是 WBI/cookie 不足，则返回可操作报错，引导用户提供 cookie（见下方“鉴权与签名”）
-
-#### 4）kind=nickname（昵称全名）
+#### 3）kind=nickname（昵称全名）
 - 用 WBI web 搜索接口 `search/all/v2` 解析 UID：
   - 接口：`/x/web-interface/wbi/search/all/v2`
-  - 参数：`keyword=<nickname>`
-- 从搜索结果里选取第一个“用户/主播”类匹配项，取到 `uid`
-- 然后走 `kind=uid` 的解析链路得到 `room_id`
-- 若缺少可签名所需的 WBI 信息，则返回可操作报错（v1 更倾向让用户改用 `room_id` 输入）
+  - 参数：`keyword=<nickname>&page=1`
+- 从搜索结果里选取首个用户匹配项的 `mid`/`uid`
+- 然后复用 `resolveRoomByUid`（`/live_user/v1/Master/info`）得到 `room_id`（返回 `strategy: "search+getInfoByUser"`）
+- 若 WBI 签名或风控受阻且未设置 `BILI_COOKIE`，返回 `SIGNING_FAILED` 并附带 `hint: set BILI_COOKIE env var`
 
 ### 封面获取（cover extraction）
 拿到 `room_id` 后，从以下接口拉取房间详情，再在响应 JSON 中提取封面：
@@ -83,14 +81,9 @@ v1 方案：
 - 默认不把 cookie 写入磁盘
 
 ### 错误处理
-后端统一返回结构化错误：
-- `type`: `INVALID_INPUT | RESOLVE_FAILED | COVER_NOT_FOUND | UPSTREAM_FAILED | SIGNING_FAILED`
-- `message`: 面向用户的中文/英文提示
-- `upstream`: 可选（上游 http 状态码 + endpoint id）
-- `strategy`: 说明走了哪条解析路径
-
-重试策略：
-- 对上游 5xx/超时：最多重试 2 次，指数退避（300ms、900ms）
+后端统一返回结构化 JSON 错误 `{ type, message }`：
+- `type`: `INVALID_INPUT`（400）| `RESOLVE_FAILED`（404）| `UPSTREAM_FAILED`（502）| `SIGNING_FAILED`（502）
+- `message`: 错误描述；当 `type === "SIGNING_FAILED"` 且未配置 `BILI_COOKIE` 时，自动追加 `(hint: set BILI_COOKIE env var)`
 
 ### 用户使用流程
 1. GUI 输入：输入房间号/uid/昵称全名/直播链接
@@ -98,21 +91,15 @@ v1 方案：
 3. 调 `/api/cover` 获取封面
 4. GUI 渲染预览，并提供“复制 URL / 下载”按钮
 
-### 测试计划
-#### 单元测试（不联网）
-- cover 候选扫描器（用本地 fixture JSON）
-  - cover_url
-  - face/avatar
-  - 嵌套对象/数组
-- 输入解析：
-  - live_url -> room_id 提取
-  - 数字字符串的短号/uid 启发式
+### 测试实现情况
+#### 单元测试与路由测试（离线，通过 `npm test` / `jest --runInBand` 执行）
+- `tests/smoke.test.js`：`GET /api/health` 冒烟测试
+- `tests/routes.api.test.js`：`/api/resolve` 与 `/api/cover` 缺参 400 校验
+- `tests/wbiSign.test.js`：`extractWbiMixinKey` 与 `encWbi` 签名测试
+- `tests/coverExtractor.test.js`：嵌套 `cover_url`、`face` 回退与空结果测试
+- `tests/liveResolvers.unit.test.js`：直播链接提取、纯数字与非法输入测试
 
-#### 集成测试（可选，需要真实网络 + `RUN_INTEGRATION_TESTS=1`）
-- 对已知 `room_id` 测：
-  - `room_init`
-  - `getH5InfoByRoom`
-  - 断言能找到非空 cover_url（是否成功可能取决于 WBI/cookie 行为）
+> 注：联网集成测试（`RUN_INTEGRATION_TESTS=1`）尚未在 `tests/` 中实现；以下示例夹具用于手工联调验证三条解析链路。
 
 #### 你提供的测试用例（用于验证三条链路）
 - nickname（全名）：`银荡星源呼呼大睡zzZ`
